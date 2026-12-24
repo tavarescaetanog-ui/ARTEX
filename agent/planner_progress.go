@@ -174,6 +174,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 			continue
 		}
 		var empty *PlanningNoProgressError
+		if errors.Is(err, ErrFailLoopDetected) || errors.Is(err, ErrProofStallDetected) || errors.Is(err, ErrNoProgressDetected) {
+			break
+		}
 		if !errors.As(err, &empty) || !empty.Retryable || attempt == 1 {
 			break
 		}
@@ -224,6 +227,12 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 			state = "needs_attention"
 			nextPtr = nil
 		}
+	} else if errors.Is(err, ErrFailLoopDetected) || errors.Is(err, ErrProofStallDetected) || errors.Is(err, ErrNoProgressDetected) {
+		// A loop abort is a dead end for this input, not a transient provider
+		// error: park the task so the operator sees the diagnostic instead of
+		// retrying the same round until the task timeout.
+		state = "needs_attention"
+		nextPtr = nil
 	}
 	snap.Fingerprint = start.Fingerprint
 	var saveErr error

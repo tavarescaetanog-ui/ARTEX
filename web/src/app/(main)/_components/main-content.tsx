@@ -40,6 +40,7 @@ export function MainContent({ children }: { children: ReactNode }) {
   const [latest, setLatest] = useState("");
   // Set when the server started with agent isolation degraded (server/isolation.go): the self-test failure.
   const [degraded, setDegraded] = useState<string | null>(null);
+  const [localModelWarnings, setLocalModelWarnings] = useState<string[]>([]);
 
   useEffect(() => {
     api
@@ -48,6 +49,7 @@ export function MainContent({ children }: { children: ReactNode }) {
         const l = h.latest_version ?? "";
         setLatest(l && getLocalStorageValue(UPDATE_DISMISSED_KEY) !== l ? l : "");
         setDegraded(h.isolation?.mode === "degraded" ? (h.isolation.reason ?? "") : null);
+        setLocalModelWarnings((h.local_model?.warnings ?? []).map((w) => w.message).filter(Boolean));
       })
       .catch(() => undefined);
   }, []);
@@ -63,6 +65,17 @@ export function MainContent({ children }: { children: ReactNode }) {
         {t(
           "Agent isolation is degraded: agent shells, tools and file tools run with the server's identity and may read its keys, config and database credentials.",
         )}
+      </div>
+    ) : null;
+
+  const localModelBanner =
+    localModelWarnings.length > 0 ? (
+      <div
+        role="alert"
+        title={localModelWarnings.join(" ")}
+        className="flex shrink-0 items-center justify-center gap-2 border-amber-500/40 border-b bg-amber-500/10 px-4 py-1 text-amber-800 text-xs dark:text-amber-200"
+      >
+        {t("Local-model prerequisites are not fully met.")} {localModelWarnings.join(" ")}
       </div>
     ) : null;
 
@@ -89,6 +102,7 @@ export function MainContent({ children }: { children: ReactNode }) {
     return (
       <>
         {isolationBanner}
+        {localModelBanner}
         <TargetGatePostureBanner />
         {updateBanner}
         {children}
@@ -99,6 +113,7 @@ export function MainContent({ children }: { children: ReactNode }) {
   return (
     <>
       {isolationBanner}
+      {localModelBanner}
       <TargetGatePostureBanner />
       {updateBanner}
       <header

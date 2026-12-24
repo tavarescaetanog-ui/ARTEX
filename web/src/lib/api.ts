@@ -413,6 +413,7 @@ export const api = {
       };
       latest_version?: string;
       isolation?: { mode: "isolated" | "degraded"; reason?: string };
+      local_model?: { local: boolean; warnings?: { code: string; message: string }[] };
     }>("/health"),
   targetGatePosture: (signal?: AbortSignal) =>
     http<{

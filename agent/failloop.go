@@ -35,11 +35,13 @@ func (e *FailLoopError) Is(target error) bool { return target == ErrFailLoopDete
 
 type failLoopGuardKey struct{}
 
-// WithFailLoopGuard enables the repeated-tool-failure guard for a run. Only
-// worker runs set it (worker.execute): the engine's settle path turns
+// WithFailLoopGuard enables the repeated-tool-failure guard for a run.
+// Worker runs set it (worker.execute): the engine's settle path turns
 // ErrFailLoopDetected into an operator handoff and emits the run's result
-// activity itself, while the planner/chat/goal runs share captureRunSession
-// without that handling — an early return there would skip their KindResult
+// activity itself. Planner rounds also set it; planOnce records the result
+// row and turns the error into a needs_attention planning state. Chat and
+// goal-decomposition runs leave it off: they share captureRunSession without
+// that handling, and an early return there would skip their KindResult
 // bookkeeping (sidequestion.Finish and the result activity row).
 func WithFailLoopGuard(ctx context.Context) context.Context {
 	return context.WithValue(ctx, failLoopGuardKey{}, true)
