@@ -287,10 +287,10 @@ func TestFailLoopExtraTool(t *testing.T) {
 	})
 }
 
-// TestFailLoopGuardContextScoping pins the worker-only scoping: runs that do
-// not set WithFailLoopGuard (planner, chat, goals, main agent) share
-// captureRunSession but must not get the guard's early return, which would
-// skip their KindResult bookkeeping.
+// TestFailLoopGuardContextScoping pins the default-off scoping: chat and
+// goal-decomposition runs share captureRunSession but must not get the
+// guard's early return, which would skip their KindResult bookkeeping.
+// Worker and planner runs opt in with WithFailLoopGuard.
 func TestFailLoopGuardContextScoping(t *testing.T) {
 	if failLoopGuardFromContext(context.Background()) {
 		t.Fatal("failure-loop guard must be off by default")

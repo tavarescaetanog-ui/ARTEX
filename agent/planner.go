@@ -797,6 +797,12 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	// When the asset-coverage feature is off, drop add_task_scope/list_untested_assets (not in the prompt).
 	base := append(tsx.DropCoverageTools(tsx.PlannerTools()), defaultTools(p.workDir)...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
+	// Planner rounds share captureRunSession with workers. The fail-loop,
+	// proof-stall and no-progress guards stop a local model that retries
+	// prove_goal or inspects the graph until the round times out.
+	ctx = WithFailLoopGuard(ctx)
+	ctx = WithProofStallGuard(ctx)
+	ctx = WithNoProgressGuard(ctx)
 	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, plannerToolQuery(goal, triggers)), "planner", base)
 	defer cleanup()
 	// The key situation (just-finished intents + the pre-fetched full graph) goes into
@@ -947,6 +953,12 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 				emit(r)
 			}
 		})
+	if loopErr := plannerLoopAbort(err); loopErr != nil {
+		if emit != nil {
+			emit(db.Activity{Worker: "planner", Kind: "result", IsError: true, Summary: firstLine(loopErr.Error(), 400), Detail: loopErr.Error()})
+		}
+		err = loopErr
+	}
 	if err == nil && !tsx.GoalMet && !tc.Final && !budgetRound.WrapUp && (budgetRound.Meter == nil || !budgetRound.Meter.Exhausted()) {
 		err = p.checkPlanningProgress(ctx, ts, tsx, before, terminal, observedProvider.refused.Load(), toolErrors)
 		if !observedProvider.refused.Load() && terminal == harness.ReasonCompleted && tsx.planningOutcome.get() == nil {

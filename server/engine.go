@@ -113,6 +113,7 @@ type Engine struct {
 	// it to reset the idle-paused sandbox grace timer.
 	activityHookMu sync.RWMutex
 	activityHook   func(string)
+	startNotice    func(*Task)
 	llmCalls       sync.Map // taskID -> *int64, actual planner/worker/main-agent LLM calls
 	// quiet-mode (#79): open-goal fingerprint recorded at the end of the last
 	// completed planning round, per task. Edge-triggered rounds are skipped
@@ -1292,6 +1293,7 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		}
 	}
 	e.touch(t.ID)
+	e.emitStartNotice(t)
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.plannerLoop(loopCtx, t) })
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.claimSweepLoop(loopCtx, t) })
 	for i := range workers {
@@ -2099,6 +2101,17 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		e.touch(t.ID)
 		return true
 	}
+	if errors.Is(err, agent.ErrProofStallDetected) || errors.Is(workCause, agent.ErrProofStallDetected) ||
+		errors.Is(err, agent.ErrNoProgressDetected) || errors.Is(workCause, agent.ErrNoProgressDetected) {
+		workCancel(agent.AbortOperatorHandoff)
+		if perr := t.Store.SettleIntentClaim(intent.ID, token, "paused"); perr != nil {
+			log.Printf("[worker %s] task %s intent #%d failed to pause after a no-progress abort: %v", name, t.ID, intent.ID, perr)
+			return true
+		}
+		e.emitNoProgressOperatorHandoff(t, name, intent.ID, err, workCause)
+		e.touch(t.ID)
+		return true
+	}
 	if errors.Is(err, agent.ErrFailLoopDetected) || errors.Is(workCause, agent.ErrFailLoopDetected) {
 		var ferr *agent.FailLoopError
 		if !errors.As(err, &ferr) {
@@ -2394,6 +2407,44 @@ func (e *Engine) emitFailLoopOperatorHandoff(t *Task, workerName string, intentI
 		IsError: false,
 		Summary: "(paused for operator input: " + agent.AbortOperatorHandoff.Short + "; failure loop on " + subject + " — waiting for operator reply)",
 		Detail:  agent.AbortOperatorHandoff.Text,
+	})
+}
+
+func (e *Engine) SetStartNotice(fn func(*Task)) {
+	if e == nil {
+		return
+	}
+	e.startNotice = fn
+}
+
+func (e *Engine) emitStartNotice(t *Task) {
+	if e == nil || e.startNotice == nil || t == nil {
+		return
+	}
+	e.startNotice(t)
+}
+
+func (e *Engine) emitNoProgressOperatorHandoff(t *Task, workerName string, intentID int64, err, workCause error) {
+	detail := ""
+	if err != nil {
+		detail = err.Error()
+	} else if workCause != nil {
+		detail = workCause.Error()
+	}
+	q := "The run stopped because it made no progress. " + detail + " Please reply with guidance to continue, or confirm the intent should change approach."
+	text := "OPERATOR INPUT REQUESTED: " + q + " (this intent is pausing; reply here to resume it with your answer)"
+	act := askOperatorActivity(text, nil, targetDerivedHosts(q, goalTargets(t.Goal)))
+	act.NodeID = &intentID
+	act.Worker = workerName
+	act.IsError = false
+	e.emitActivity(t, act)
+	e.emitActivity(t, db.Activity{
+		NodeID:  &intentID,
+		Worker:  workerName,
+		Kind:    "result",
+		IsError: true,
+		Summary: "(paused: no-progress abort — " + firstLine(detail, 200) + ")",
+		Detail:  detail,
 	})
 }
 

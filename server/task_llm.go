@@ -703,6 +703,9 @@ func isRetryableStreamError(err error) bool {
 	if isQuotaExhaustedError(err) || llmpolicy.IsThinkingCompatibilityRetried(err) {
 		return false
 	}
+	if agent.IsContextOverflow(err) {
+		return false
+	}
 	s := strings.ToLower(err.Error())
 	if strings.Contains(s, "too long") || strings.Contains(s, "context length") ||
 		strings.Contains(s, "context_length") || strings.Contains(s, "maximum context") ||
@@ -722,7 +725,7 @@ func isRetryableStreamError(err error) bool {
 // matches the provider the role will actually stream on.
 func (r *taskLLMRuntime) CompactionWindow() int {
 	if _, cfg, _, ok := r.s.agentBindingProvider(r.agentKey); ok {
-		return cfg.CompactionWindow()
+		return r.s.compactionWindowFor(cfg)
 	}
 	taskNum, err := parseTaskID(r.taskID)
 	if err != nil {
@@ -734,14 +737,14 @@ func (r *taskLLMRuntime) CompactionWindow() int {
 	}
 	if len(chain) == 0 {
 		if _, cfg, ok := r.s.globalProvider(); ok {
-			return cfg.CompactionWindow()
+			return r.s.compactionWindowFor(cfg)
 		}
 		return (agent.Config{}).CompactionWindow()
 	}
 	minimum := 0
 	for _, entry := range chain {
 		if cfg, ok := r.s.loadProfileConfig(entry.ProfileID); ok {
-			window := cfg.CompactionWindow()
+			window := r.s.compactionWindowFor(cfg)
 			if minimum == 0 || window < minimum {
 				minimum = window
 			}

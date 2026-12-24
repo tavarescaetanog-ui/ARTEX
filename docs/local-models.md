@@ -1,6 +1,6 @@
 # Running ARTEX on a self-hosted model
 
-A task closes its goals by proof: `prove_goal` accepts a finding or a fact only with verified evidence. On a hosted frontier model the defaults mostly work. On a self-hosted model, four settings decide whether a task can finish by proof at all, and each one fails without an error message: findings appear, goals stay open, and the task ends on its timeout.
+A task closes its goals by proof: `prove_goal` accepts a finding or a fact only with verified evidence. On a hosted frontier model the defaults mostly work. On a self-hosted model, four settings decide whether a task can finish by proof at all. ARTEX reports unmet prerequisites on the authenticated `/api/health` payload (`local_model.warnings`), as a console banner, and as a system activity when a task starts. A planner round that retries refused `prove_goal` calls, repeats the same failing tool, or inspects the graph without writing progress stops with a `needs_attention` planning state instead of running until the task timeout.
 
 ## Before the first task
 
@@ -8,7 +8,7 @@ A task closes its goals by proof: `prove_goal` accepts a finding or a fact only 
 |---|---|---|
 | **Traffic capture on** | `prove_goal` closes a goal with an HTTP finding only when verified captured traffic is bound to it. Capture is on by default; check that it was not turned off. | System Settings, `traffic_capture` |
 | **Agent Auto Traffic Binding on** | With it off, the agent never sees the binding tool or the traffic fields of `report_finding`, so a web finding cannot get the bound traffic the proof needs. It is on by default ([vulnerability-traffic-evidence.md](vulnerability-traffic-evidence.md)) and costs extra tokens. | System Settings, `agent_traffic_binding` |
-| **Context window set on the model profile** | A profile left at `context_window_k = 0` is treated as a 200K window for compaction (`defaultWindowK` in `agent/provider.go`). A model served with 128K or less overflows before compaction starts. Set it a little below the served window, for example 120 for 128K. | LLM Configuration, the profile's context window |
+| **Context window set on the model profile** | A hosted profile left at `context_window_k = 0` is still treated as a 200K window. A local profile with an unset window is probed (`/props`, `/v1/models`); compaction then uses 90% of the served window, or a conservative 96K window if the probe fails. Overflow replies from llama-server (`exceeds the available context size`) are rewritten so reactive compaction can run. Set `context_window_k` a little below the served window, for example 120 for 128K. | LLM Configuration, the profile's context window |
 | **Enough parallel slots on the model server** | In our runs ARTEX made about as many concurrent model calls as workers plus three. With fewer parallel slots on the server, calls queue and intents run into their time limit. We served 2 workers with 5 slots. | Your model server (for example llama-server `--parallel`, vLLM, LM Studio) |
 
 ## Symptoms and causes

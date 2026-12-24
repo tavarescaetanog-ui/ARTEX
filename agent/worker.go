@@ -759,6 +759,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// operator input after three identical deterministic tool failures (#894);
 	// the engine's settle path handles ErrFailLoopDetected for this run.
 	ctx = WithFailLoopGuard(ctx)
+	ctx = WithNoProgressGuard(ctx)
 	gateTraffic := w.gateTraffic
 	ctx = WithGateConstantHooks(ctx, GateConstantHooks{
 		Traffic:           gateTraffic,

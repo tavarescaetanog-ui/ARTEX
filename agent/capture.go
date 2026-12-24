@@ -49,6 +49,14 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 	if failLoopGuardFromContext(ctx) {
 		failDet = newFailLoopDetector()
 	}
+	var proofDet *proofStallDetector
+	if proofStallGuardFromContext(ctx) {
+		proofDet = newProofStallDetector()
+	}
+	var idleDet *noProgressDetector
+	if noProgressGuardFromContext(ctx) {
+		idleDet = newNoProgressDetector()
+	}
 	gateHooks, _ := gateConstantHooksFromContext(ctx)
 	gateDet := newGateConstantDetector(gateHooks)
 	ctx, auditTrace := intercept.WithTrace(ctx, input, approvalHistory(s.Messages()))
@@ -123,6 +131,10 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 			pollDet.onToolUse(ev.ToolUse.ID, ev.ToolUse.Name, in)
 			failDet.onToolUse(ev.ToolUse.ID, ev.ToolUse.Name, in)
 			gateDet.onToolUse(ev.ToolUse.ID, ev.ToolUse.Name, in)
+			if nerr := idleDet.onToolUse(ev.ToolUse.Name); nerr != nil {
+				cancelPoll(nerr)
+				return finalText, reason, nerr
+			}
 			rec(db.Activity{Kind: "tool_use", Tool: ev.ToolUse.Name, ToolUseID: ev.ToolUse.ID,
 				Summary: ev.ToolUse.Name + " " + firstLine(in, 200), Detail: in})
 		case harness.KindToolResult:
@@ -169,6 +181,11 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 				cancelPoll(ferr)
 				return finalText, reason, ferr
 			}
+			if perr := proofDet.onToolResult(toolName, out, ev.ToolResult.IsError); perr != nil {
+				cancelPoll(perr)
+				return finalText, reason, perr
+			}
+			idleDet.onToolResult(toolName, ev.ToolResult.IsError)
 		case harness.KindText:
 			addDelta("text", ev.Text)
 		case harness.KindThinking:
@@ -184,6 +201,10 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 				rec(db.Activity{Kind: "usage",
 					InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
 					CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens})
+			}
+			if nerr := idleDet.onTurnEnd(); nerr != nil {
+				cancelPoll(nerr)
+				return finalText, reason, nerr
 			}
 		case harness.KindResult:
 			if ev.Terminal != nil {
