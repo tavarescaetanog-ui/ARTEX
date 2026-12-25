@@ -24,3 +24,20 @@ func OrderedHeapSequence(target string) []string {
 	log.Printf("[reasoning] ordered heap sequence for %s", target)
 	return []string{"heap-spray", "heap-fengshui", "heap-slub"}
 }
+
+// ComparePaths returns the better of two candidate edges by PathUtility.
+// lower utility wins. returns the winning (src,dst,rel,utility).
+func ComparePaths(ts *db.ExplorationStore, aSrc, aDst int64, aRel string, bSrc, bDst int64, bRel string, base float64) (int64, int64, string, float64) {
+	aHist := 0.5
+	bHist := 0.5
+	if ts != nil {
+		aHist = ts.EdgeHistoricalSuccess(aSrc, aDst, aRel)
+		bHist = ts.EdgeHistoricalSuccess(bSrc, bDst, bRel)
+	}
+	aU := PathUtility(EffectiveEdgeCost(ts, aSrc, aDst, aRel, base), aHist)
+	bU := PathUtility(EffectiveEdgeCost(ts, bSrc, bDst, bRel, base), bHist)
+	if aU <= bU {
+		return aSrc, aDst, aRel, aU
+	}
+	return bSrc, bDst, bRel, bU
+}

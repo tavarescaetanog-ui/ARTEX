@@ -3050,3 +3050,26 @@ func (s *ExplorationStore) FirstEdge() (src, dst int64, rel string, err error) {
 		WHERE exploration_id=$1 LIMIT 1`, s.expID).Scan(&src, &dst, &rel)
 	return
 }
+
+// RecordEdgeOutcome updates success/attempt counters for historical success rate.
+func (s *ExplorationStore) RecordEdgeOutcome(srcID, dstID int64, rel string, success bool) error {
+	q := `UPDATE exploration_edges SET attempt_count = attempt_count + 1`
+	if success {
+		q += `, success_count = success_count + 1`
+	}
+	q += ` WHERE exploration_id=$1 AND src_id=$2 AND rel=$3 AND dst_id=$4`
+	_, err := s.db.Exec(q, s.expID, srcID, rel, dstID)
+	return err
+}
+
+// EdgeHistoricalSuccess returns success_count / attempt_count (0 if no attempts).
+func (s *ExplorationStore) EdgeHistoricalSuccess(srcID, dstID int64, rel string) float64 {
+	var succ, att int
+	err := s.db.QueryRow(`SELECT COALESCE(success_count,0), COALESCE(attempt_count,0)
+		FROM exploration_edges WHERE exploration_id=$1 AND src_id=$2 AND rel=$3 AND dst_id=$4`,
+		s.expID, srcID, rel, dstID).Scan(&succ, &att)
+	if err != nil || att == 0 {
+		return 0.5 // neutral prior
+	}
+	return float64(succ) / float64(att)
+}

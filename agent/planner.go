@@ -1158,6 +1158,9 @@ func (p *Planner) SelectEdgeWithCost(ts *db.ExplorationStore, srcID, dstID int64
 
 // ChoosePath applies PathUtility and decides if side-channel is allowed.
 func (p *Planner) ChoosePath(ts *db.ExplorationStore, srcID, dstID int64, rel string, base, historical float64) (float64, bool) {
+	if ts != nil && historical == 0.5 {
+		historical = ts.EdgeHistoricalSuccess(srcID, dstID, rel)
+	}
 	mitigation := EffectiveEdgeCost(ts, srcID, dstID, rel, 0)
 	utility := PathUtility(mitigation+base, historical)
 	side := ShouldUseSideChannel(utility)

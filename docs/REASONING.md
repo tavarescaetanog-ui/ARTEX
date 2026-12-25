@@ -43,3 +43,14 @@
 - Side-channel is never preferred when main path utility is low.
 - Every decision is written to decision_log.
 - Regeneration creates a zero-cost bypass edge.
+
+## Historical Success
+
+exploration_edges now tracks success_count and attempt_count (migration 0053).
+
+EdgeHistoricalSuccess returns the ratio (neutral 0.5 prior if no attempts).
+ChoosePath uses the real ratio when the caller passes the neutral prior.
+
+## Multi-path
+
+ComparePaths evaluates two candidate edges and returns the one with lower PathUtility.
