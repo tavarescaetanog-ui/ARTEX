@@ -1,0 +1,6 @@
+services:
+  artex-runner:
+    environment:
+      ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
+    volumes:
+      - ./mcp/mcp-profiles.json:/etc/artex/mcp-profiles.json:ro
