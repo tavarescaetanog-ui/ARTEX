@@ -54,7 +54,7 @@ func (l *liveSkillRunner) RunSkill(name string, input map[string]any) ([]Detecti
 		// Fallback: read SKILL.md
 		skillPath := filepath.Join(l.skillsDir, name, "SKILL.md")
 		if data, err := os.ReadFile(skillPath); err == nil {
-			results = append(results, DetectionResult{Tool: name, Output: string(data[:min(200, len(data))]), Rel: "detects"})
+			results = append(results, DetectionResult{Tool: name, Output: string(data[:minInt(200, len(data))]), Rel: "detects"})
 		} else {
 			return NewStaticSkillRunner().RunSkill(name, input)
 		}
@@ -117,7 +117,7 @@ func unameR() string {
 	return strings.TrimSpace(string(out))
 }
 
-func min(a, b int) int {
+func minInt(a, b int) int {
 	if a < b {
 		return a
 	}
