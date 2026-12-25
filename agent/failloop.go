@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"log"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -152,18 +153,24 @@ func canonicalToolInput(inputJSON string) string {
 // ClassifyMitigation maps tool output to a SHE label for dual-graph cost update.
 // Called by the mainagent after retester validation.
 func ClassifyMitigation(toolName, output string) string {
+	var label string
 	switch {
 	case strings.Contains(output, "CONFIG_KASAN_HW_TAGS=y") || strings.Contains(output, "ARM64_MTE_KERNEL"):
-		return "kernel_mte_active"
+		label = "kernel_mte_active"
 	case strings.Contains(output, "gpu_shared") || strings.Contains(output, "contention_detected"):
-		return "gpu_sidechannel"
+		label = "gpu_sidechannel"
 	case strings.Contains(output, "gcs_active") || strings.Contains(output, "GCSPR_EL0"):
-		return "gcs_present"
+		label = "gcs_present"
 	case strings.Contains(output, "cet_active") || strings.Contains(output, "HVCI"):
-		return "cet_active"
+		label = "cet_active"
 	case strings.Contains(output, "mte_sync"):
-		return "mte_sync"
+		label = "mte_sync"
 	default:
-		return ""
+		label = ""
 	}
+	if label != "" {
+		log.Printf("[she] classified %s → %s", toolName, label)
+	}
+	return label
 }
+
