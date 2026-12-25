@@ -1835,12 +1835,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		pctx = e.withHostSignals(pctx, t)
 		resets := t.planResets.Load()
 		e.BeginLLMCall(t.ID)
-		// Optional explicit round-0 detection with concrete MainAgent (runs inside Plan as well).
-		if round, _ := t.Store.RoundNo(); round == 0 {
-			if done, _ := t.Store.DetectionDone(); !done {
-				_ = e.agentsForTask(t).RunRound0Detection(t.Store, emit)
-			}
-		}
+		// Round-0 detection runs inside planner.Plan (RunDetectionInitial).
 		met, reason, err := planner.Plan(pctx, taskIDInt, e.m.assets, t.Store, t.Goal, triggers, t.TargetGuard.Hooks(), emit)
 		e.EndLLMCall(t.ID)
 		lastRoundEnd = time.Now()
