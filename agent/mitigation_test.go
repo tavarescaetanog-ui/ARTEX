@@ -84,3 +84,20 @@ func TestLiveSkillRunner(t *testing.T) {
 		t.Errorf("expected detection output, got %v", results)
 	}
 }
+
+func TestPathUtility(t *testing.T) {
+	u := PathUtility(0.8, 0.2)
+	if u < 1.5 || u > 1.7 {
+		t.Errorf("unexpected utility %f", u)
+	}
+	if !ShouldUseSideChannel(0.8) {
+		t.Error("high cost should allow side-channel")
+	}
+	if ShouldUseSideChannel(0.3) {
+		t.Error("low cost should not allow side-channel")
+	}
+	seq := OrderedHeapSequence("test")
+	if len(seq) != 3 {
+		t.Errorf("heap sequence length %d", len(seq))
+	}
+}

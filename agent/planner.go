@@ -807,6 +807,13 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 		log.Printf("[planner] round 0: triggering detection-initial for exploration %d", ts.ID())
 		// Bias subsequent edge selection with mitigation cost.
 		_ = p.SelectEdgeWithCost(ts, 0, 0, "detects", 1.0)
+		// Reasoning: compute utility and decide side-channel.
+		util, side := p.ChoosePath(ts, 0, 0, "detects", 0.2, 0.5)
+		if side {
+			log.Printf("[planner] main path blocked (utility %.2f), side-channel allowed", util)
+		}
+		// Heap meta-sequence ready when needed.
+		_ = OrderedHeapSequence("kmalloc-64")
 	}
 	if err != nil {
 		return false, "", err
@@ -1144,4 +1151,13 @@ func (p *Planner) SelectEdgeWithCost(ts *db.ExplorationStore, srcID, dstID int64
 	cost := EffectiveEdgeCost(ts, srcID, dstID, rel, base)
 	log.Printf("[planner] edge %d->%d (%s) effective cost %.2f (base %.2f)", srcID, dstID, rel, cost, base)
 	return cost
+}
+
+// ChoosePath applies PathUtility and decides if side-channel is allowed.
+func (p *Planner) ChoosePath(ts *db.ExplorationStore, srcID, dstID int64, rel string, base, historical float64) (float64, bool) {
+	mitigation := EffectiveEdgeCost(ts, srcID, dstID, rel, 0)
+	utility := PathUtility(mitigation+base, historical)
+	side := ShouldUseSideChannel(utility)
+	log.Printf("[planner] path utility %.2f sidechannel=%v", utility, side)
+	return utility, side
 }
