@@ -2,9 +2,13 @@ package agent
 
 import "log"
 
-// sessionSkillRunner forwards to the agentcore session Skill meta-tool.
-// Until the session exposes a direct call, it delegates to the live runner.
+// SkillCaller is the real agentcore session Skill entry when available.
+type SkillCaller interface {
+	CallSkill(name string, input map[string]any) (output string, err error)
+}
+
 type sessionSkillRunner struct {
+	caller   SkillCaller
 	fallback SkillRunner
 }
 
@@ -15,9 +19,20 @@ func NewSessionSkillRunner(fallback SkillRunner) SkillRunner {
 	return &sessionSkillRunner{fallback: fallback}
 }
 
+// SetSkillCaller attaches the real session caller.
+func (s *sessionSkillRunner) SetSkillCaller(c SkillCaller) {
+	s.caller = c
+}
+
 func (s *sessionSkillRunner) RunSkill(name string, input map[string]any) ([]DetectionResult, error) {
-	log.Printf("[skillrunner] session RunSkill %s (meta-tool path)", name)
-	// Real wiring: session.Skill(name, input) → parse tool results into DetectionResult.
-	// For now the live/file runner executes the checks.
+	if s.caller != nil {
+		log.Printf("[skillrunner] session.CallSkill %s", name)
+		out, err := s.caller.CallSkill(name, input)
+		if err != nil {
+			return nil, err
+		}
+		return []DetectionResult{{Tool: name, Output: out, Rel: "yields"}}, nil
+	}
+	log.Printf("[skillrunner] no session caller, using fallback for %s", name)
 	return s.fallback.RunSkill(name, input)
 }

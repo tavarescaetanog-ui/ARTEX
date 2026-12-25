@@ -39,7 +39,7 @@ func (l *liveSkillRunner) RunSkill(name string, input map[string]any) ([]Detecti
 		out := checkGPU()
 		results = append(results, DetectionResult{Tool: name, Output: out, Rel: "detects"})
 	case strings.Contains(name, "heap"):
-		_, _, ev := skills_exec.HeapSequence("slub")
+		addrs, ev := skills_exec.HeapSequenceReal(8); _ = addrs
 		results = append(results, DetectionResult{Tool: name, Output: ev, Rel: "yields"})
 	case strings.Contains(name, "cet") && strings.Contains(name, "bypass"):
 		_, ev := skills_exec.CETBypass("byoud")
