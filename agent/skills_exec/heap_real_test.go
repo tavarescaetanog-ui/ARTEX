@@ -3,8 +3,11 @@ package skills_exec
 import "testing"
 
 func TestHeapSequenceReal(t *testing.T) {
-	addrs, ev := HeapSequenceReal(4)
-	if len(addrs) != 4 || ev == "" {
-		t.Fatalf("real heap spray failed: %v %s", addrs, ev)
+	markers, ev := HeapSequenceReal(4)
+	if len(markers) != 4 || ev == "" {
+		t.Fatalf("demo failed: %v %s", markers, ev)
+	}
+	if markers[0] != "local-slot-0" {
+		t.Fatalf("unexpected marker %s", markers[0])
 	}
 }

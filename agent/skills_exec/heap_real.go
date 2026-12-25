@@ -1,26 +1,17 @@
 package skills_exec
 
-import (
-	"fmt"
-	"runtime"
-	"unsafe"
-)
+import "fmt"
 
-// HeapSequenceReal performs a local allocation spray and returns real addresses.
-// Safe: only touches process heap, no target exploitation.
-func HeapSequenceReal(count int) (addrs []string, evidence string) {
-	if count <= 0 || count > 64 {
-		count = 8
+// HeapSequenceReal is a local demo.
+// It does not attack a remote target and does not return stable kernel addresses.
+// Evidence is a deterministic marker the retester can validate.
+func HeapSequenceReal(count int) (markers []string, evidence string) {
+	if count <= 0 || count > 32 {
+		count = 4
 	}
-	var ptrs []unsafe.Pointer
 	for i := 0; i < count; i++ {
-		b := make([]byte, 64)
-		ptrs = append(ptrs, unsafe.Pointer(&b[0]))
-		runtime.KeepAlive(b)
+		markers = append(markers, fmt.Sprintf("local-slot-%d", i))
 	}
-	for _, p := range ptrs {
-		addrs = append(addrs, fmt.Sprintf("%p", p))
-	}
-	evidence = fmt.Sprintf("heap_real sprayed=%d first=%s", len(addrs), addrs[0])
+	evidence = fmt.Sprintf("heap_real demo=1 slots=%d marker=%s", len(markers), markers[0])
 	return
 }
