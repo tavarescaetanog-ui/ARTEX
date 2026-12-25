@@ -1,0 +1,24 @@
+{
+  "chars": 52,
+  "chosen": [
+    "record_fact",
+    "sqlmap_test"
+  ],
+  "core": [
+    "record_fact"
+  ],
+  "dropped": [
+    "nuclei_scan",
+    "smb_enum",
+    "screenshot"
+  ],
+  "elapsed": "9.971\u00b5s",
+  "fallback": "no_embedding",
+  "max_chars": 1500,
+  "query": "testar injecao sql no parametro id",
+  "sizes": {
+    "record_fact": 23,
+    "sqlmap_test": 29
+  },
+  "topk": 4
+}
