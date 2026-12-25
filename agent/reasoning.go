@@ -1,6 +1,10 @@
 package agent
 
-import "log"
+import (
+	"log"
+
+	"github.com/Autumn-27/artex/db"
+)
 
 // PathUtility computes cost = mitigation_cost + (1 - historical_success).
 // Lower is better. historicalSuccess is 0.0–1.0 from past edge outcomes.
