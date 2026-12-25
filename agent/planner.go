@@ -805,6 +805,8 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	if round, _ := ts.RoundNo(); ShouldRunDetectionInitial(round) {
 		p.RunDetectionInitial(ts, nil, emit) // TODO: pass concrete MainAgent from task bundle
 		log.Printf("[planner] round 0: triggering detection-initial for exploration %d", ts.ID())
+		// Bias subsequent edge selection with mitigation cost.
+		_ = p.SelectEdgeWithCost(ts, 0, 0, "detects", 1.0)
 	}
 	if err != nil {
 		return false, "", err
@@ -1134,4 +1136,12 @@ func EffectiveEdgeCost(ts *db.ExplorationStore, srcID, dstID int64, rel string, 
 		return base
 	}
 	return base + extra
+}
+
+// SelectEdgeWithCost logs and returns the effective cost for planner decisions.
+// Call this before choosing an edge so mitigation cost biases the path.
+func (p *Planner) SelectEdgeWithCost(ts *db.ExplorationStore, srcID, dstID int64, rel string, base float64) float64 {
+	cost := EffectiveEdgeCost(ts, srcID, dstID, rel, base)
+	log.Printf("[planner] edge %d->%d (%s) effective cost %.2f (base %.2f)", srcID, dstID, rel, cost, base)
+	return cost
 }

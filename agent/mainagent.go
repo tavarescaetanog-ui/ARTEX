@@ -225,6 +225,7 @@ func (m *MainAgent) ApplyDetectionResult(ts *db.ExplorationStore, toolName, outp
 	if label == "kernel_mte_active" || label == "cet_active" {
 		if newImpl, bypass, err := m.MaybeRegenerateImplant(label, ""); err == nil && newImpl != "" {
 			log.Printf("[mainagent] regenerated implant with bypass %s", bypass)
+			_ = ts.InsertBypassEdge(srcID, dstID, "derived_from", label, newImpl)
 			if emit != nil {
 				emit(db.Activity{Worker: "mainagent", Kind: "mitigation", Summary: "regenerated:" + bypass, Detail: newImpl})
 			}
