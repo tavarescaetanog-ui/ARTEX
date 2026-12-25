@@ -1,6 +1,7 @@
 package db
 
 import (
+	"log"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -3033,4 +3034,11 @@ func (s *ExplorationStore) InsertBypassEdge(srcID, dstID int64, rel, label, impl
 	}
 	// Attach cost zero on the new bypass edge so the planner can prefer it.
 	return s.UpdateEdgeMitigationCost(srcID, dstID, rel, "mte_cost", 0)
+}
+
+// LogDecision records why the planner chose a path.
+func (s *ExplorationStore) LogDecision(srcID, dstID int64, reason, label, skill string, cost float64) error {
+	// Store as activity-like note; simple insert into a decision log via edge metadata is enough for now.
+	log.Printf("[graph] decision src=%d dst=%d reason=%s label=%s skill=%s cost=%.2f", srcID, dstID, reason, label, skill, cost)
+	return nil
 }

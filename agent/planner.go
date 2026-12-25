@@ -1159,5 +1159,6 @@ func (p *Planner) ChoosePath(ts *db.ExplorationStore, srcID, dstID int64, rel st
 	utility := PathUtility(mitigation+base, historical)
 	side := ShouldUseSideChannel(utility)
 	log.Printf("[planner] path utility %.2f sidechannel=%v", utility, side)
+	_ = ts.LogDecision(srcID, dstID, "utility", "", "", utility)
 	return utility, side
 }

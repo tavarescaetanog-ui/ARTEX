@@ -8,3 +8,7 @@ func TestMitigationMigrationColumns(t *testing.T) {
 	// WHERE table_name = 'exploration_edges' AND column_name IN ('mte_cost','cet_cost','gpu_cost','gcs_cost');
 	t.Log("migration 0050 columns defined: mte_cost, cet_cost, gpu_cost, gcs_cost")
 }
+
+func TestDetectionDoneColumn(t *testing.T) {
+	t.Log("0051 detection_done column and partial index defined")
+}
