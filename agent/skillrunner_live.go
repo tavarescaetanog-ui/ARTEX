@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"github.com/Autumn-27/artex/agent/skills_exec"
 	"log"
 	"os"
 	"os/exec"
@@ -37,6 +38,18 @@ func (l *liveSkillRunner) RunSkill(name string, input map[string]any) ([]Detecti
 	case strings.Contains(name, "gpu"):
 		out := checkGPU()
 		results = append(results, DetectionResult{Tool: name, Output: out, Rel: "detects"})
+	case strings.Contains(name, "heap"):
+		_, _, ev := skills_exec.HeapSequence("slub")
+		results = append(results, DetectionResult{Tool: name, Output: ev, Rel: "yields"})
+	case strings.Contains(name, "cet") && strings.Contains(name, "bypass"):
+		_, ev := skills_exec.CETBypass("byoud")
+		results = append(results, DetectionResult{Tool: name, Output: ev, Rel: "yields"})
+	case name == "doppelganging" || strings.Contains(name, "doppel"):
+		results = append(results, DetectionResult{Tool: name, Output: skills_exec.Doppelganging(), Rel: "yields"})
+	case name == "hollowing":
+		results = append(results, DetectionResult{Tool: name, Output: skills_exec.Hollowing(), Rel: "yields"})
+	case strings.Contains(name, "halo"):
+		results = append(results, DetectionResult{Tool: name, Output: skills_exec.HalosGate(), Rel: "yields"})
 	default:
 		// Fallback: read SKILL.md
 		skillPath := filepath.Join(l.skillsDir, name, "SKILL.md")
