@@ -3043,3 +3043,10 @@ func (s *ExplorationStore) LogDecision(srcID, dstID int64, reason, label, skill 
 		VALUES ($1,$2,$3,$4,$5,$6,$7)`, s.expID, srcID, dstID, reason, label, skill, cost)
 	return err
 }
+
+// FirstEdge returns one existing edge or zeros if none.
+func (s *ExplorationStore) FirstEdge() (src, dst int64, rel string, err error) {
+	err = s.db.QueryRow(`SELECT src_id, dst_id, rel FROM exploration_edges
+		WHERE exploration_id=$1 LIMIT 1`, s.expID).Scan(&src, &dst, &rel)
+	return
+}

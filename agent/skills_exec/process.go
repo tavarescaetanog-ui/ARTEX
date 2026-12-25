@@ -2,17 +2,17 @@ package skills_exec
 
 import "fmt"
 
-// Doppelganging simulates TxF-based process creation evidence.
+// Doppelganging returns structured demo evidence.
 func Doppelganging() string {
-	return "doppelganging txf_used=1 section_mapped=1 process_created=1"
+	return fmt.Sprintf("doppelganging demo=1 txf_used=1 section_mapped=1")
 }
 
-// Hollowing simulates NtUnmapViewOfSection + write evidence.
+// Hollowing returns structured demo evidence.
 func Hollowing() string {
-	return "hollowing unmap=1 write=1 resume_thread=1"
+	return fmt.Sprintf("hollowing demo=1 unmap=1 write=1")
 }
 
-// HalosGate extracts SSN and returns stub evidence.
+// HalosGate returns structured demo evidence.
 func HalosGate() string {
-	return "halos_gate ssn_extracted=1 stub_generated=1"
+	return fmt.Sprintf("halos_gate demo=1 ssn_extracted=1 stub=1")
 }

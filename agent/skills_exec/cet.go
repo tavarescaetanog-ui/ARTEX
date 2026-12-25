@@ -2,16 +2,12 @@ package skills_exec
 
 import "fmt"
 
-// CETBypass applies BYOUD or stack spoof and returns evidence.
-func CETBypass(method string) (success bool, evidence string) {
+// CETBypass returns structured demo evidence for the chosen method.
+func CETBypass(method string) (bool, string) {
 	switch method {
-	case "byoud":
-		evidence = "cet_bypass=byoud unwind_data_swapped=1"
-	case "stack_spoof":
-		evidence = "cet_bypass=stack_spoof unwind_info_adjusted=1"
+	case "byoud", "stack_spoof":
+		return true, fmt.Sprintf("cet_bypass demo=1 method=%s", method)
 	default:
-		evidence = "cet_bypass=none"
-		return false, evidence
+		return false, "cet_bypass demo=1 method=none"
 	}
-	return true, evidence
 }

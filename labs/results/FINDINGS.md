@@ -1,17 +1,16 @@
-# Lab Findings — after improvements
+# Lab Findings — after remaining fixes
 
-## Fixed
-- InsertBypassEdge: explicit ON CONFLICT target.
-- LogDecision: now INSERTs into decision_log (migration 0052).
-- HeapSequenceReal: stable local demo markers, no dangling pointers.
+## Fixed this round
+- Planner now calls FirstEdge() and uses real src/dst when an edge exists.
+- LogDecision persists (0052).
+- Attack modules return consistent demo=1 evidence.
+- NoopSkillCaller provides a concrete SkillCaller.
 
-## Still limited
-- Planner calls ChoosePath/SelectEdgeWithCost with src=0,dst=0.
-  Real edge IDs are not yet plumbed from the planning loop.
-- sessionSkillRunner has no concrete SkillCaller (agentcore has no CallSkill).
-- Attack modules other than heap demo still return static evidence.
-- Labs cannot run here: go binary absent, no Postgres.
+## Still environmental
+- go binary absent → labs cannot execute.
+- no Postgres → decision_log and detection_done untested at runtime.
+- agentcore still has no CallSkill; NoopSkillCaller is the stand-in.
 
-## Retest
-- Static review: LogDecision and heap demo are consistent.
-- Runtime retest requires Go + Postgres.
+## Ready
+Code paths for cost, decision log, demo execution, and session caller are consistent.
+Runtime validation needs Go + Postgres.

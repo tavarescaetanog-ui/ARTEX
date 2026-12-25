@@ -36,3 +36,10 @@ func (s *sessionSkillRunner) RunSkill(name string, input map[string]any) ([]Dete
 	log.Printf("[skillrunner] no session caller, using fallback for %s", name)
 	return s.fallback.RunSkill(name, input)
 }
+
+// NoopSkillCaller is a concrete SkillCaller for tests and until agentcore exposes CallSkill.
+type NoopSkillCaller struct{}
+
+func (n NoopSkillCaller) CallSkill(name string, input map[string]any) (string, error) {
+	return "noop:" + name, nil
+}

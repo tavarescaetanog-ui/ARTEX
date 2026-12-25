@@ -805,10 +805,13 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	if round, _ := ts.RoundNo(); ShouldRunDetectionInitial(round) {
 		p.RunDetectionInitial(ts, nil, emit) // TODO: pass concrete MainAgent from task bundle
 		log.Printf("[planner] round 0: triggering detection-initial for exploration %d", ts.ID())
-		// Bias subsequent edge selection with mitigation cost.
-		_ = p.SelectEdgeWithCost(ts, 0, 0, "detects", 1.0)
-		// Reasoning: compute utility and decide side-channel.
-		util, side := p.ChoosePath(ts, 0, 0, "detects", 0.2, 0.5)
+		// Bias subsequent edge selection with mitigation cost (real edge if any).
+		src, dst, rel, _ := ts.FirstEdge()
+		if src == 0 && dst == 0 {
+			rel = "detects"
+		}
+		_ = p.SelectEdgeWithCost(ts, src, dst, rel, 1.0)
+		util, side := p.ChoosePath(ts, src, dst, rel, 0.2, 0.5)
 		if side {
 			log.Printf("[planner] main path blocked (utility %.2f), side-channel allowed", util)
 		}
