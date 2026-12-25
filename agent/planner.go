@@ -1161,7 +1161,11 @@ func (p *Planner) ChoosePath(ts *db.ExplorationStore, srcID, dstID int64, rel st
 	mitigation := EffectiveEdgeCost(ts, srcID, dstID, rel, 0)
 	utility := PathUtility(mitigation+base, historical)
 	side := ShouldUseSideChannel(utility)
+	reason := "utility"
+	if side {
+		reason = "sidechannel_allowed"
+	}
 	log.Printf("[planner] path utility %.2f sidechannel=%v", utility, side)
-	_ = ts.LogDecision(srcID, dstID, "utility", "", "", utility)
+	_ = ts.LogDecision(srcID, dstID, reason, "", rel, utility)
 	return utility, side
 }

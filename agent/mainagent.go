@@ -240,11 +240,9 @@ func (m *MainAgent) ApplyDetectionResult(ts *db.ExplorationStore, toolName, outp
 func (m *MainAgent) MaybeRegenerateImplant(label, original string) (string, string, error) {
 	switch label {
 	case "kernel_mte_active":
-		// Drop kernel-heap paths; force userland-only implant.
-		return original + "\n; userland_only=1; no_kernel_heap=1", "userland", nil
+		return original + "\n# regenerated: userland_only=1 no_kernel_heap=1", "userland", nil
 	case "cet_active":
-		// Insert BYOUD / stack-spoof stub marker.
-		return original + "\n; cet_bypass=byoud; stack_spoof=1", "byoud", nil
+		return original + "\n# regenerated: cet_bypass=byoud stack_spoof=1", "byoud", nil
 	default:
 		return original, "", nil
 	}

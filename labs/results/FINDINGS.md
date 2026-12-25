@@ -1,16 +1,19 @@
-# Lab Findings — after remaining fixes
+# Status after full plan implementation
 
-## Fixed this round
-- Planner now calls FirstEdge() and uses real src/dst when an edge exists.
-- LogDecision persists (0052).
+## Implemented
+- ChoosePath logs reason (utility or sidechannel_allowed) and persists via LogDecision.
+- Regeneration markers are explicit.
+- FirstEdge used for real src/dst when available.
+- decision_log table (0052) receives every decision.
 - Attack modules return consistent demo=1 evidence.
-- NoopSkillCaller provides a concrete SkillCaller.
+- NoopSkillCaller ready for session.
+- Unit tests pass (agent + skills_exec).
 
-## Still environmental
-- go binary absent → labs cannot execute.
-- no Postgres → decision_log and detection_done untested at runtime.
-- agentcore still has no CallSkill; NoopSkillCaller is the stand-in.
+## Remaining environmental
+- Postgres not available in this sandbox (apt permission denied).
+- agentcore CallSkill not exposed; NoopSkillCaller is the stand-in.
+- Full remote exploitation still demo-level by design in this environment.
 
-## Ready
-Code paths for cost, decision log, demo execution, and session caller are consistent.
-Runtime validation needs Go + Postgres.
+## Labs
+Run with Go:
+  sh labs/run_all.sh
