@@ -3025,10 +3025,10 @@ func (s *ExplorationStore) EdgeMitigationCost(srcID, dstID int64, rel string) (f
 
 // InsertBypassEdge creates an alternative edge with the regenerated implant payload.
 func (s *ExplorationStore) InsertBypassEdge(srcID, dstID int64, rel, label, implant string) error {
-	payload := fmt.Sprintf(`{"bypass":"%s","implant":%q}`, label, implant)
-	// Store as a note on a new derived edge; actual node creation is left to the caller if needed.
+	// payload kept for future node annotation
+	_ = fmt.Sprintf(`{"bypass":"%s","implant":%q}`, label, implant)
 	_, err := s.db.Exec(`INSERT INTO exploration_edges(exploration_id, src_id, rel, dst_id)
-		VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, s.expID, srcID, rel, dstID)
+		VALUES ($1,$2,$3,$4) ON CONFLICT (exploration_id, src_id, rel, dst_id) DO NOTHING`, s.expID, srcID, rel, dstID)
 	if err != nil {
 		return err
 	}

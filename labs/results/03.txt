@@ -1,0 +1,2 @@
+=== LAB 03 heap ===
+labs/03_heap.sh: 5: go: not found

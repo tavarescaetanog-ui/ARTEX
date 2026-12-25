@@ -1,0 +1,2 @@
+=== LAB 01 detection ===
+labs/01_detection.sh: 5: go: not found
