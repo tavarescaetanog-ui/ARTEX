@@ -148,3 +148,22 @@ func canonicalToolInput(inputJSON string) string {
 	}
 	return strings.Join(strings.Fields(inputJSON), " ")
 }
+
+// ClassifyMitigation maps tool output to a SHE label for dual-graph cost update.
+// Called by the mainagent after retester validation.
+func ClassifyMitigation(toolName, output string) string {
+	switch {
+	case strings.Contains(output, "CONFIG_KASAN_HW_TAGS=y") || strings.Contains(output, "ARM64_MTE_KERNEL"):
+		return "kernel_mte_active"
+	case strings.Contains(output, "gpu_shared") || strings.Contains(output, "contention_detected"):
+		return "gpu_sidechannel"
+	case strings.Contains(output, "gcs_active") || strings.Contains(output, "GCSPR_EL0"):
+		return "gcs_present"
+	case strings.Contains(output, "cet_active") || strings.Contains(output, "HVCI"):
+		return "cet_active"
+	case strings.Contains(output, "mte_sync"):
+		return "mte_sync"
+	default:
+		return ""
+	}
+}

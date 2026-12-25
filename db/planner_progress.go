@@ -111,6 +111,10 @@ func (s *ExplorationStore) PersistedTaskRunState(ctx context.Context) (Persisted
 
 func (s *ExplorationStore) ResetPlanningProgress(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM planner_progress WHERE exploration_id=$1`, s.expID)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE explorations SET detection_done=FALSE WHERE id=$1`, s.expID)
 	return err
 }
 

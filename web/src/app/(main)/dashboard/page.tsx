@@ -421,6 +421,7 @@ export default function DashboardPage() {
   function kindLabel(a: Activity): string {
     if (a.kind === "tool_use") return a.tool ?? t("tool_use");
     if (a.kind === "tool_result") return t("tool_result");
+    if (a.kind === "mitigation") return "mitigation";
     return t(a.kind);
   }
 
@@ -835,7 +836,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {(["tool_use", "tool_result", "text", "thinking", "result"] as const).map((kind) => {
+            {(["tool_use", "tool_result", "text", "thinking", "result", "mitigation"] as const).map((kind) => {
               const count = activity.filter((a) => a.kind === kind).length;
               if (count === 0) return null;
               return (

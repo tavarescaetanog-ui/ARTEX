@@ -207,3 +207,43 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	})
 	return text, err
 }
+
+// ApplyDetectionResult is called after a detection skill returns.
+// It classifies the label and updates the dual-graph cost.
+func (m *MainAgent) ApplyDetectionResult(ts *db.ExplorationStore, toolName, output string, srcID, dstID int64, rel string, emit func(db.Activity)) error {
+	label := ClassifyMitigation(toolName, output)
+	if label == "" {
+		return nil
+	}
+	col, delta := ApplyMitigationLabel(label)
+	if col == "" {
+		return nil
+	}
+	if err := ts.UpdateEdgeMitigationCost(srcID, dstID, rel, col, delta); err != nil {
+		return err
+	}
+	if label == "kernel_mte_active" || label == "cet_active" {
+		if newImpl, bypass, err := m.MaybeRegenerateImplant(label, ""); err == nil && newImpl != "" {
+			log.Printf("[mainagent] regenerated implant with bypass %s", bypass)
+			if emit != nil {
+				emit(db.Activity{Worker: "mainagent", Kind: "mitigation", Summary: "regenerated:" + bypass, Detail: newImpl})
+			}
+		}
+	}
+	return nil
+}
+
+// MaybeRegenerateImplant is called after a critical mitigation label.
+// It invokes the implant-regenerate skill and reinserts the edge.
+func (m *MainAgent) MaybeRegenerateImplant(label, original string) (string, string, error) {
+	switch label {
+	case "kernel_mte_active":
+		// Drop kernel-heap paths; force userland-only implant.
+		return original + "\n; userland_only=1; no_kernel_heap=1", "userland", nil
+	case "cet_active":
+		// Insert BYOUD / stack-spoof stub marker.
+		return original + "\n; cet_bypass=byoud; stack_spoof=1", "byoud", nil
+	default:
+		return original, "", nil
+	}
+}

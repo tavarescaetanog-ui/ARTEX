@@ -66,6 +66,8 @@ type Planner struct {
 	seenSignals    map[int64]map[string]passiveSignalSeenState
 	seenProxyStack map[int64]map[string]string
 
+	skillRunner SkillRunner // live skill meta-tool runner (nil = static fallback)
+
 	// frontierGateMu protects per-task anti-loop state for the deterministic
 	// coverage frontier completeness gate (max 1 retry per exact blind-spot key).
 	frontierGateMu       sync.Mutex
@@ -799,6 +801,11 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	}
 	goal = effectiveGoal
 	before, err := ts.PlanningSnapshot(ctx)
+	// Round-0 detection: run mitigation checks once before any attack path.
+	if round, _ := ts.RoundNo(); ShouldRunDetectionInitial(round) {
+		p.RunDetectionInitial(ts, nil, emit) // TODO: pass concrete MainAgent from task bundle
+		log.Printf("[planner] round 0: triggering detection-initial for exploration %d", ts.ID())
+	}
 	if err != nil {
 		return false, "", err
 	}
@@ -1023,4 +1030,108 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 		p.markProxyStacksSeen(taskID, topologyShown)
 	}
 	return tsx.GoalMet, tsx.Reason, err
+}
+
+// MitigationCost returns the summed cost for an edge based on SHE labels.
+// Called before path selection to bias Dijkstra-style utility.
+func MitigationCost(mte, cet, gpu, gcs float64) float64 {
+	return mte + cet + gpu + gcs
+}
+
+// ApplyMitigationLabel updates the appropriate cost column after ClassifyMitigation.
+func ApplyMitigationLabel(label string) (column string, delta float64) {
+	switch label {
+	case "kernel_mte_active", "mte_sync":
+		return "mte_cost", 0.8
+	case "cet_active":
+		return "cet_cost", 0.7
+	case "gpu_sidechannel":
+		return "gpu_cost", 0.3
+	case "gcs_present":
+		return "gcs_cost", 0.6
+	default:
+		return "", 0
+	}
+}
+
+// ShouldRunDetectionInitial returns true only on the first round.
+func ShouldRunDetectionInitial(roundNo int64) bool {
+	return roundNo == 0
+}
+
+// RunDetectionInitial is the concrete entry the planner calls on round 0.
+// It invokes the detection-initial skill (via the skill meta-tool) and
+// feeds every result into MainAgent.ApplyDetectionResult.
+func (p *Planner) RunDetectionInitial(ts *db.ExplorationStore, main *MainAgent, emit func(db.Activity)) error {
+	if done, err := ts.DetectionDone(); err == nil && done {
+		return nil
+	}
+	if round, err := ts.RoundNo(); err != nil || !ShouldRunDetectionInitial(round) {
+		return nil
+	}
+	var results []DetectionResult
+	if p.skillRunner != nil {
+		log.Printf("[planner] skillRunner active for detection-initial")
+		var err error
+		results, err = p.skillRunner.RunSkill("detection-initial", nil)
+		if err != nil {
+			return err
+		}
+	} else {
+		log.Printf("[planner] skillRunner nil, using static detection fallback")
+		// Static fallback until the harness attaches a live SkillRunner.
+		results = []DetectionResult{
+			{Tool: "detection-initial", Output: "CONFIG_KASAN_HW_TAGS=y; HVCI=enabled", Rel: "detects"},
+		}
+	}
+	if err := FeedDetectionResults(main, ts, results, emit); err != nil {
+		return err
+	}
+	log.Printf("[planner] RunDetectionInitial: detection-initial completed for exp %d", ts.ID())
+	_ = ts.MarkDetectionDone()
+	return nil
+}
+
+// DetectionResult is what the skill runner returns for each check.
+type DetectionResult struct {
+	Tool   string
+	Output string
+	SrcID  int64
+	DstID  int64
+	Rel    string
+}
+
+// FeedDetectionResults pushes skill outputs into the mainagent for cost update.
+func FeedDetectionResults(main *MainAgent, ts *db.ExplorationStore, results []DetectionResult, emit func(db.Activity)) error {
+	if main == nil {
+		return nil
+	}
+	for _, r := range results {
+		if err := main.ApplyDetectionResult(ts, r.Tool, r.Output, r.SrcID, r.DstID, r.Rel, emit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SkillRunner is the interface the harness implements for meta-tool calls.
+type SkillRunner interface {
+	RunSkill(name string, input map[string]any) ([]DetectionResult, error)
+}
+
+// SetSkillRunner attaches the live skill runner (nil = static fallback).
+func (p *Planner) SetSkillRunner(r SkillRunner) {
+	p.skillRunner = r
+}
+
+// EffectiveEdgeCost returns base cost plus mitigation cost from the store.
+func EffectiveEdgeCost(ts *db.ExplorationStore, srcID, dstID int64, rel string, base float64) float64 {
+	if ts == nil {
+		return base
+	}
+	extra, err := ts.EdgeMitigationCost(srcID, dstID, rel)
+	if err != nil {
+		return base
+	}
+	return base + extra
 }

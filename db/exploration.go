@@ -2983,3 +2983,41 @@ func (s *ExplorationStore) UpdateNodePayload(id int64, raw json.RawMessage) erro
 	_, err := s.db.Exec(`UPDATE exploration_nodes SET payload=$1, content_version=content_version+1 WHERE id=$2 AND exploration_id=$3`, string(raw), id, s.expID)
 	return err
 }
+
+// UpdateEdgeMitigationCost adds delta to the named cost column on an edge.
+// column must be one of mte_cost, cet_cost, gpu_cost, gcs_cost.
+func (s *ExplorationStore) UpdateEdgeMitigationCost(srcID, dstID int64, rel, column string, delta float64) error {
+	switch column {
+	case "mte_cost", "cet_cost", "gpu_cost", "gcs_cost":
+	default:
+		return fmt.Errorf("invalid mitigation column: %s", column)
+	}
+	q := fmt.Sprintf(`UPDATE exploration_edges SET %s = %s + $1 WHERE exploration_id=$2 AND src_id=$3 AND dst_id=$4 AND rel=$5`, column, column)
+	_, err := s.db.Exec(q, delta, s.expID, srcID, dstID, rel)
+	return err
+}
+
+// DetectionDone reports whether round-0 detection has already run.
+func (s *ExplorationStore) DetectionDone() (bool, error) {
+	var done bool
+	err := s.db.QueryRow(`SELECT detection_done FROM explorations WHERE id=$1`, s.expID).Scan(&done)
+	return done, err
+}
+
+// MarkDetectionDone sets the idempotency flag.
+func (s *ExplorationStore) MarkDetectionDone() error {
+	_, err := s.db.Exec(`UPDATE explorations SET detection_done=TRUE WHERE id=$1`, s.expID)
+	return err
+}
+
+// EdgeMitigationCost returns the summed mitigation cost for an edge.
+func (s *ExplorationStore) EdgeMitigationCost(srcID, dstID int64, rel string) (float64, error) {
+	var mte, cet, gpu, gcs float64
+	err := s.db.QueryRow(`SELECT COALESCE(mte_cost,0), COALESCE(cet_cost,0), COALESCE(gpu_cost,0), COALESCE(gcs_cost,0)
+		FROM exploration_edges WHERE exploration_id=$1 AND src_id=$2 AND dst_id=$3 AND rel=$4`,
+		s.expID, srcID, dstID, rel).Scan(&mte, &cet, &gpu, &gcs)
+	if err != nil {
+		return 0, err
+	}
+	return mte + cet + gpu + gcs, nil
+}

@@ -266,6 +266,10 @@ CREATE TABLE IF NOT EXISTS exploration_edges (
 );
 CREATE INDEX IF NOT EXISTS idx_expedges_src ON exploration_edges(src_id, rel);
 CREATE INDEX IF NOT EXISTS idx_expedges_dst ON exploration_edges(dst_id, rel);
+-- mitigation costs (added for SHE labels)
+-- ALTER TABLE exploration_edges ADD COLUMN IF NOT EXISTS mte_cost REAL DEFAULT 0;
+-- ALTER TABLE exploration_edges ADD COLUMN IF NOT EXISTS cet_cost REAL DEFAULT 0;
+-- ALTER TABLE exploration_edges ADD COLUMN IF NOT EXISTS gpu_cost REAL DEFAULT 0;
 -- cold-digest (§1): the 'covers' relation (digest→member) postdates shipped installs,
 -- whose rel CHECK is an inline auto-named constraint. Find and recreate it as ck_edge_rel.
 DO $$

@@ -878,6 +878,7 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	wk.SetWebSearch(s.webSearchFor("worker"))
 	wk.SetConstraintInject(s.constraintInjectWorker) // operation-constraint injection into the worker (configurable, on by default)
 	pl := agent.NewPlanner(plannerRuntime, "task-router", s.m.dir, tx, plannerRuntime.CompactionWindow(), s.agentMaxTurns("planner"))
+	pl.SetSkillRunner(agent.NewLiveSkillRunner("skills")) // live file-based runner
 	// The planner's run budget bounds one planning round the same way the worker's
 	// bounds one intent: Planner.Plan turns it into MaxDuration (plus the round
 	// context deadline), so a stalled provider cannot hang a round forever.
@@ -1017,4 +1018,12 @@ func (s *Server) emitManualTaskLLMSwitch(t *Task, previousID, nextID *int64) db.
 		Mode: "manual", Reason: "user manually switched the task LLM", Previous: previous, Next: next,
 	}})
 	return s.engine.emitActivity(t, db.Activity{Worker: "system", Kind: "llm_switch", Summary: summary, Detail: summary, Metadata: metadata})
+}
+
+// RunRound0Detection calls the planner detection path with the concrete MainAgent.
+func (b *taskAgentBundle) RunRound0Detection(ts *db.ExplorationStore, emit func(db.Activity)) error {
+	if b == nil || b.pl == nil {
+		return nil
+	}
+	return b.pl.RunDetectionInitial(ts, b.main, emit)
 }
