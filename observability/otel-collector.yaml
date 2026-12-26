@@ -1,0 +1,110 @@
+# Coletor OTel local para os traces do ARTEX (telemetry/, llmrec/otel.go,
+# server/tool_usage_otel.go). Redige conteúdo antes de gravar no Tempo e deriva
+# métricas spanmetrics só de atributos que o ARTEX realmente emite.
+receivers:
+  otlp:
+    protocols:
+      # 0.0.0.0 dentro do container; o compose publica só em 127.0.0.1 no host.
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_percentage: 75
+    spike_limit_percentage: 20
+
+  # Conteúdo só existe no span quando OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT
+  # = SPAN_ONLY|SPAN_AND_EVENT. Mesmo assim, nada de corpo segue para o Tempo.
+  # Emitidos pelo ARTEX (opt-in de conteúdo): gen_ai.output.messages,
+  #   gen_ai.tool.call.arguments, gen_ai.tool.call.result.
+  # Não emitidos hoje (defesa em profundidade caso outra instrumentação mande):
+  #   gen_ai.prompt, gen_ai.completion, gen_ai.input.messages,
+  #   gen_ai.system_instructions, gen_ai.tool.definitions,
+  #   http.request.header.authorization, http.request.header.cookie, enduser.id.
+  attributes/redact:
+    actions:
+      - key: gen_ai.output.messages
+        action: delete
+      - key: gen_ai.input.messages
+        action: delete
+      - key: gen_ai.system_instructions
+        action: delete
+      - key: gen_ai.tool.definitions
+        action: delete
+      - key: gen_ai.tool.call.arguments
+        action: delete
+      - key: gen_ai.tool.call.result
+        action: delete
+      - key: gen_ai.prompt
+        action: delete
+      - key: gen_ai.completion
+        action: delete
+      - key: http.request.header.authorization
+        action: delete
+      - key: http.request.header.cookie
+        action: delete
+      - key: url.query
+        action: delete
+      - key: enduser.id
+        action: hash
+
+  # Corta qualquer atributo de texto restante (o SDK do ARTEX já limita em
+  # 16384 por padrão; aqui o teto cai para 256).
+  transform/truncate:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - truncate_all(attributes, 256)
+          - truncate_all(resource.attributes, 256)
+      - context: spanevent
+        statements:
+          - truncate_all(attributes, 256)
+
+connectors:
+  spanmetrics:
+    namespace: traces.span.metrics
+    histogram:
+      unit: ms
+      explicit:
+        buckets: [10ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s, 30s, 60s, 120s]
+    # span.name, span.kind, status.code e service.name já são dimensões padrão
+    # do conector. Abaixo só atributos confirmados no código:
+    #   gen_ai.operation.name  "chat" | "execute_tool"
+    #   gen_ai.request.model   llmrec/otel.go
+    #   gen_ai.agent.name      worker/agent (papel)
+    #   gen_ai.tool.name       server/tool_usage_otel.go
+    #   gen_ai.provider.name   llmrec/otel.go
+    #   error.type             stream_abandoned|canceled|tool_error|_OTHER
+    dimensions:
+      - name: gen_ai.operation.name
+      - name: gen_ai.request.model
+      - name: gen_ai.agent.name
+      - name: gen_ai.tool.name
+      - name: gen_ai.provider.name
+      - name: error.type
+    metrics_expiration: 30m
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  prometheus:
+    endpoint: 0.0.0.0:8889
+
+service:
+  telemetry:
+    metrics:
+      level: basic
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/redact, transform/truncate]
+      exporters: [otlp/tempo, spanmetrics]
+    metrics:
+      receivers: [spanmetrics]
+      exporters: [prometheus]
